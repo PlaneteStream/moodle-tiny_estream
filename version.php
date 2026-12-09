@@ -25,11 +25,11 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'tiny_estream';
-$plugin->release = '1.1.0';
-$plugin->version = 2026100900;
+$plugin->release = '1.1.1';
+$plugin->version = 2026120900;
 $plugin->requires = 2023100900;
 $plugin->maturity = MATURITY_STABLE;
 $plugin->dependencies = [
-    'assignsubmission_estream' => ANY_VERSION,
+    'assignsubmission_estream' => 2026120900,
     'filter_planetestream' => 2015072300,
 ];

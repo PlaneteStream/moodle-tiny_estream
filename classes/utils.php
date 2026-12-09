@@ -64,18 +64,38 @@ class utils {
                 'u'        => $userip,
             ];
 
-            $curl = new \curl();
-            $curl->setopt([
+            // An unset config key reads as false, which is indistinguishable from the
+            // administrator switching verification off, so treat "unset" as verified.
+            $verifyssl = get_config('assignsubmission_estream', 'verifyssl');
+            $verifyssl = ($verifyssl === false) ? true : (bool)$verifyssl;
+            $cacertfile = trim((string)get_config('assignsubmission_estream', 'cacertfile'));
+
+            $curloptions = [
                 'CONNECTTIMEOUT' => 10,
                 'TIMEOUT' => 10,
                 'RETURNTRANSFER' => true,
                 'FOLLOWLOCATION' => true,
                 'MAXREDIRS' => 4,
                 'FORBID_REUSE' => true,
-                'SSL_VERIFYPEER' => false
-            ]);
+                'SSL_VERIFYPEER' => $verifyssl,
+                'SSL_VERIFYHOST' => $verifyssl ? 2 : 0,
+            ];
 
-            if (!$response = $curl->get($url->out(false, $urlparams))) {
+            if ($verifyssl && $cacertfile !== '') {
+                $curloptions['CAINFO'] = $cacertfile;
+            }
+
+            $curl = new \curl();
+            $curl->setopt($curloptions);
+
+            $response = $curl->get($url->out(false, $urlparams));
+
+            // Moodle's \curl returns its error message as a string rather than false,
+            // so testing the return value for truthiness silently swallows TLS and
+            // transport failures. Check the error number instead.
+            if ($curl->errno || !is_string($response) || trim($response) === '') {
+                debugging('tiny_estream: the eStream auth ticket request failed: ' .
+                    ($curl->error !== '' ? $curl->error : 'empty response'), DEBUG_NORMAL);
                 return '';
             }
 
@@ -85,8 +105,10 @@ class utils {
                 $params['estream_height'] = $jobj->height;
                 $params['estream_width'] = $jobj->width;
             }
-        } catch (Exception $e) {
-            // ... non-fatal ...
+        } catch (\Throwable $e) {
+            // Non-fatal: the caller falls back to an empty ticket.
+            debugging('tiny_estream: the eStream auth ticket request threw: ' .
+                $e->getMessage(), DEBUG_NORMAL);
         }
         return $return;
     }
